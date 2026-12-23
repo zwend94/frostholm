@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Frostholm is a 3D browser simulation of a penguin colony (`game/`), started from a snapshot of a Python text-world engine (`penguin.py`). There is no build step, bundler or linter: `game/` is plain scripts served as they are. `ROADMAP.md` records how each subsystem works and why its numbers were chosen; read the matching stage before changing one.
 
+**Pending work:** `PLAN.md` lists known gaps in this guide and how to fix them.
+
 ## Commands
 
 ```bash
