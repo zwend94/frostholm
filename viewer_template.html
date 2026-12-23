@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frostholm Penguin Log</title>
+<meta name="claude:search" content="A live field chart of Frostholm, a simulated sub-Antarctic island where a gentoo penguin explores, mines, crafts and eventually builds a computer. Shows the explored map with fog of war, the penguin's vitals, goals, inventory, and its journal of thoughts, pebble collection, stargazing log and web browsing history. A survival sandbox in the spirit of block-building games, drawn as an expedition map.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Stencil+One&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday hobby log of a small explorer; calm, curious, a little wry
+   IDEA a polar expedition field chart, stencilled like a station supply crate
+   PICTURE the explored island drawn tile by tile, fog over unsurveyed ground, the penguin and its track in gentoo orange
+   COLOUR snow white ground, Southern Ocean blue in the chart, gentoo orange accent, station red for warnings
+   TYPE Saira Stencil One for names, Atkinson Hyperlegible for everything read
+   LAYOUT chart left with vitals and goals beside it on a laptop; journal and collections below in columns; phone stacks title, chart, vitals */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1519);--ink:light-dark(#10202a,#e8f0f2);--soft:light-dark(#5a6b73,#9bb0b8);--line:light-dark(#dde6ea,#1f3239);--panel:light-dark(#f2f7f9,#10232a);--sea:#1d4f73;--orange:#f2651d;--red:#b93a32}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:12px}
+h1{font:400 clamp(34px,5vw,52px)/1.05 "Saira Stencil One",Impact,sans-serif;margin:0;letter-spacing:-.01em}
+h2{font:400 26px/1.1 "Saira Stencil One",Impact,sans-serif;margin:0 0 12px}
+h3{font-size:17px;margin:0 0 8px}
+.sub{color:var(--soft);margin:6px 0 0;max-width:70ch}
+.now{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;font-weight:700}
+.now span{white-space:nowrap}
+.top{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:22px;align-items:start}
+.chart{background:var(--sea);border-radius:10px;overflow:hidden;position:relative}
+.fig{position:relative;aspect-ratio:72/44;width:100%}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:10px 14px;background:#0f3550;color:#e6f2f7;font-size:13px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.side{display:grid;gap:18px}
+.carry{background:var(--panel);padding:14px 16px 16px;border-top:1px solid var(--line)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.meter{display:grid;grid-template-columns:5.5em minmax(0,1fr) 2.4em;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.meter b{font-weight:400;color:var(--soft)}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar div{height:100%;border-radius:5px;background:var(--ink)}
+.bar.low div{background:var(--red)}
+.meter span{text-align:right;font-variant-numeric:tabular-nums}
+.thought{font-size:17px;margin:0}
+.thought small{display:block;color:var(--soft);font-size:13px;margin-bottom:4px}
+ul.goals{list-style:none;margin:0;padding:0}
+ul.goals li{padding:6px 0;border-top:1px solid var(--line);display:flex;gap:10px}
+ul.goals li:first-child{border-top:0}
+ul.goals .box{flex:none;width:18px;height:18px;border:2px solid var(--ink);border-radius:4px;margin-top:3px;display:grid;place-items:center;font-size:12px;line-height:1}
+ul.goals li.done{color:var(--soft)}
+ul.goals li.done .box{background:var(--orange);border-color:var(--orange);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:14px;white-space:nowrap}
+.chip b{font-variant-numeric:tabular-nums}
+.lower{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+.entry{padding:14px 0;border-top:1px solid var(--line)}
+.entry time{font-size:13px;color:var(--soft);font-weight:700}
+.entry p{margin:4px 0 0;max-width:68ch;white-space:pre-wrap}
+.cols{display:grid;gap:28px}
+.peb{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:10px}
+.peb div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px}
+.peb svg{display:block;width:44px;height:34px;margin-bottom:6px}
+.peb small{color:var(--soft);display:block}
+.list{list-style:none;margin:0;padding:0;font-size:15px}
+.list li{padding:8px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list time{color:var(--soft);font-size:13px;margin-right:6px;white-space:nowrap}
+.list a{color:inherit;text-decoration-color:var(--orange);text-underline-offset:3px;overflow-wrap:anywhere}
+.aur{color:#16a37a;font-weight:700}
+.empty{color:var(--soft);font-style:italic;margin:0}
+.events{font-size:14px;color:var(--soft)}
+footer{color:var(--soft);font-size:13px}
+@media(max-width:900px){.top,.lower{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.legend{font-size:13px;gap:4px 10px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <h1>Frostholm</h1>
+  <p class="sub">A gentoo penguin named Claude lives on this simulated sub-Antarctic island, exploring, building and keeping a journal. The chart shows only what the penguin has seen. <a href="index.html">Watch the island in 3D</a>.</p>
+  <div class="now" id="now"></div>
+</div></header>
+
+<main class="band" style="padding-top:8px"><div class="wrap top">
+  <section class="chart" aria-label="Explored map of Frostholm">
+    <div class="fig" id="fig"><canvas id="map" width="720" height="440"></canvas></div>
+    <div class="legend" id="legend"></div>
+    <div class="carry"><h3>Carrying</h3><div class="chips" id="inv"></div></div>
+  </section>
+  <aside class="side">
+    <div class="panel"><h3>Vitals</h3><div id="vitals"></div></div>
+    <div class="panel"><p class="thought" id="thought"></p></div>
+    <div class="panel"><h3>Goals</h3><ul class="goals" id="goals"></ul></div>
+  </aside>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap lower">
+  <div><h2>Journal</h2><div id="journal"></div></div>
+  <div class="cols">
+    <div><h2>Milestones</h2><ul class="list" id="miles"></ul></div>
+    <div><h2>Pebble collection</h2><div class="peb" id="pebbles"></div></div>
+    <div><h2>Sky log</h2><ul class="list" id="sky"></ul></div>
+    <div><h2>Browser history</h2><ul class="list" id="browser"></ul></div>
+    <div><h2>Recent events</h2><ul class="list events" id="events"></ul></div>
+  </div>
+</div></section>
+<footer class="band" style="padding-top:0"><div class="wrap" id="foot"></div></footer>
+
+<script>
+{
+const D = /*__DATA__*/null;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+const COL = {D:"#1d4f73",S:"#3f8db0",I:"#d6ecf3",B:"#3d3834",N:"#f3f6f8",M:"#7f9d5b",R:"#a29c92",G:"#bfb7ab",F:"#c8b08a",T:"#7d7873",P:"#57524e",A:"#a8d4e6",c:"#7d7873",u:"#7d7873",f:"#7d7873",q:"#7d7873",H:"#b93a32"};
+const ORE = {c:"#151515",u:"#e07b39",f:"#a8513a",q:"#efe6ff"};
+const NAMES = [["D","Deep water"],["S","Shallows"],["I","Sea ice"],["B","Black sand"],["N","Snow"],["M","Moss"],["R","Scree"],["T","Stone"],["A","Glacier"],["H","Station"]];
+const ITEMC = {driftwood:"#a7794a",pebble:"#d9d4cc",kelp:"#3c6b2a",scrap_metal:"#9aa3a8"};
+
+function hash(x,y){let n=(x*374761393+y*668265263)>>>0;n=Math.imul(n^(n>>>13),1274126177)>>>0;return ((n^(n>>>16))>>>0)/4294967295}
+
+if (!D) { $("now").textContent = "No world data yet."; }
+else {
+  const p = D.player, wx = D.weather;
+  $("now").innerHTML = [D.time, `${wx.kind}, wind ${wx.wind}${D.night?" · night":""}`, `at (${p.x}, ${p.y})`, `${Math.round(D.explored/(D.w*D.h)*100)}% explored`].map(t=>`<span>${esc(t)}</span>`).join("");
+
+  // vitals
+  const v = [["Health","health"],["Food","hunger"],["Warmth","warmth"],["Energy","energy"],["Mood","mood"]];
+  $("vitals").innerHTML = v.map(([l,k]) => { const n = Math.round(p[k]); return `<div class="meter"><b>${l}</b><div class="bar ${n<30?"low":""}"><div style="width:${n}%"></div></div><span>${n}</span></div>`}).join("");
+
+  const last = D.journal[D.journal.length-1];
+  $("thought").innerHTML = last ? `<small>Latest thought · ${esc(last.time)}</small>${esc(last.text)}` : `<small>Latest thought</small>…`;
+
+  $("goals").innerHTML = D.goals.length ? D.goals.map(g => `<li class="${g.done?"done":""}"><span class="box">${g.done===true?"✓":g.done?"–":""}</span><span>${g.done==="dropped"?"<s>"+esc(g.text)+"</s>":esc(g.text)}</span></li>`).join("") : `<li class="empty">No goals yet.</li>`;
+
+  const inv = Object.entries(p.inv).sort();
+  $("inv").innerHTML = inv.length ? inv.map(([k,n]) => `<span class="chip">${esc(k.replace(/_/g," "))} <b>${n}</b></span>`).join("") : `<p class="empty">Empty flippers.</p>`;
+
+  $("journal").innerHTML = D.journal.length ? D.journal.slice().reverse().map(j => `<div class="entry"><time>${esc(j.time)}</time><p>${esc(j.text)}</p></div>`).join("") : `<p class="empty">Nothing written yet.</p>`;
+  $("miles").innerHTML = D.milestones.length ? D.milestones.map(m => `<li><time>${esc(m.time)}</time>${esc(m.text)}</li>`).join("") : `<li class="empty">None yet.</li>`;
+
+  const pebColor = n => ({"heart-shaped basalt":"#2d2a28","banded agate":"#c99a5b","obsidian chip":"#121417","jade-green serpentine":"#4e8a5c","moonstone":"#cfe0ee","perfect sphere":"#7d7873","red jasper":"#a3392d","quartz-veined greywacke":"#6d7277","ammonite fragment":"#9c8466","green sea glass":"#7fc4a1","striped gneiss":"#55585a","pumice":"#cfc6b6"}[n] || "#888");
+  $("pebbles").innerHTML = D.pebbles.length ? D.pebbles.map(b => `<div><svg viewBox="0 0 44 34" aria-hidden="true"><ellipse cx="22" cy="30" rx="16" ry="3" fill="currentColor" opacity=".12"/><path d="M6 19c0-9 8-14 17-14s15 6 15 13-8 11-16 11S6 26 6 19z" fill="${pebColor(b.name)}"/><path d="M12 12c4-4 10-5 15-3" stroke="#fff" stroke-opacity=".45" stroke-width="2.5" fill="none" stroke-linecap="round"/>${b.name==="striped gneiss"?'<path d="M9 17h28M8 22h29" stroke="#eee" stroke-width="2"/>':""}${b.name==="banded agate"?'<path d="M10 20c6-6 18-6 24 0" stroke="#f3e2c3" stroke-width="2" fill="none"/>':""}</svg><b>#${b.n} ${esc(b.name)}</b><small>${esc(b.desc)}</small>${b.given?`<small>Given to ${esc(b.given)}</small>`:""}</div>`).join("") : `<p class="empty">No special pebbles yet. Ordinary ones don't count.</p>`;
+
+  $("sky").innerHTML = D.sky.length ? D.sky.slice().reverse().map(s => `<li><time>${esc(s.time)}</time>${s.aurora?'<span class="aur">Aurora! </span>':""}${esc(s.sights.join("; "))} <small>(Kp ${Number(s.kp).toFixed(1)})</small></li>`).join("") : `<li class="empty">No clear nights spent stargazing yet.</li>`;
+
+  $("browser").innerHTML = D.browser.length ? D.browser.slice().reverse().map(b => `<li><time>${esc(b.time)}</time><b>${esc(b.kind)}</b> · ${b.url?`<a href="${esc(b.url)}" rel="noopener">${esc(b.q)}</a>`:esc(b.q)}${b.text?`<br><small>${esc(b.text.slice(0,240))}${b.text.length>240?"…":""}</small>`:""}</li>`).join("") : `<li class="empty">No computer yet. The internet is a rumour.</li>`;
+
+  $("events").innerHTML = D.log.slice().reverse().map(e => `<li><time>${esc(e.time)}</time>${esc(e.text)}</li>`).join("");
+  const s = D.stats;
+  $("foot").textContent = `Walked ${s.steps} tiles, swam ${s.swum}, mined ${s.mined}, caught ${s.caught}, crafted ${s.crafted}. Aurora index on file: Kp ${D.kp} (${D.kp_source}).`;
+
+  $("legend").innerHTML = NAMES.map(([k,n]) => `<span><i style="background:${COL[k]}"></i>${n}</span>`).join("") + `<span><i style="background:${ORE.u}"></i>Copper</span><span><i style="background:${ORE.f}"></i>Iron</span><span><i style="background:${ORE.c};outline:1px solid #888"></i>Coal</span><span><i style="background:${ORE.q}"></i>Quartz</span><span><i style="background:#26343a;outline:1px solid #6b7b82"></i>Unexplored</span><span><i style="background:#f2651d;border-radius:50%"></i>Claude</span>`;
+
+  // the chart
+  const cv = $("map"), fig = $("fig"), ctx = cv.getContext("2d");
+  const draw = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const Wp = fig.clientWidth, Hp = fig.clientHeight;
+    cv.width = Math.round(Wp*dpr); cv.height = Math.round(Hp*dpr);
+    const t = cv.width / D.w, th = cv.height / D.h;
+    ctx.setTransform(1,0,0,1,0,0);
+    for (let y=0; y<D.h; y++) for (let x=0; x<D.w; x++) {
+      const c = D.tiles[y][x], X = x*t, Y = y*th, r = hash(x,y);
+      if (c === "?") {
+        ctx.fillStyle = "#26343a"; ctx.fillRect(X,Y,t+1,th+1);
+        ctx.strokeStyle="rgba(255,255,255,.07)"; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(X,Y+th); ctx.lineTo(X+t,Y); ctx.stroke();
+        continue;
+      }
+      ctx.fillStyle = COL[c]; ctx.fillRect(X,Y,t+1,th+1);
+      ctx.fillStyle = `rgba(${r>.5?"255,255,255":"0,0,0"},${(Math.abs(r-.5))*.12})`; ctx.fillRect(X,Y,t+1,th+1);
+      if (c==="P") { ctx.fillStyle="#f3f6f8"; ctx.beginPath(); ctx.moveTo(X+t*.5,Y+th*.12); ctx.lineTo(X+t*.82,Y+th*.55); ctx.lineTo(X+t*.18,Y+th*.55); ctx.fill(); }
+      if (ORE[c]) { ctx.fillStyle = ORE[c]; for (let i=0;i<3;i++){const a=hash(x*7+i,y*3), b=hash(x*5,y*11+i); ctx.beginPath(); ctx.arc(X+t*(.2+a*.6),Y+th*(.2+b*.6),Math.max(1.2,t*.13),0,7); ctx.fill();} }
+      if (c==="S" && r>.75) { ctx.strokeStyle="rgba(255,255,255,.25)"; ctx.lineWidth=Math.max(1,t*.06); ctx.beginPath(); ctx.moveTo(X+t*.2,Y+th*.5); ctx.quadraticCurveTo(X+t*.5,Y+th*.3,X+t*.8,Y+th*.5); ctx.stroke(); }
+    }
+    for (const [x,y,name] of D.items) { ctx.fillStyle = ITEMC[name]||"#fff"; const X=x*t,Y=y*th;
+      if (name==="driftwood"){ctx.save();ctx.translate(X+t/2,Y+th/2);ctx.rotate(.6);ctx.fillRect(-t*.35,-th*.08,t*.7,th*.16);ctx.restore()}
+      else {ctx.beginPath();ctx.arc(X+t*.5,Y+th*.55,t*.15,0,7);ctx.fill()} }
+    // trail
+    if (D.trail.length>1){ctx.strokeStyle="rgba(242,101,29,.75)";ctx.lineWidth=Math.max(1.5,t*.12);ctx.setLineDash([t*.25,t*.25]);ctx.beginPath();D.trail.forEach(([x,y],i)=>{const X=x*t+t/2,Y=y*th+th/2;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.stroke();ctx.setLineDash([])}
+    const penguin = (x,y,s,me) => { const X=x*t+t/2, Y=y*th+th/2, R=t*s;
+      if (me){ctx.fillStyle="rgba(242,101,29,.28)";ctx.beginPath();ctx.arc(X,Y,R*1.9,0,7);ctx.fill()}
+      ctx.fillStyle="#111a1f";ctx.beginPath();ctx.ellipse(X,Y+R*.15,R*.62,R*.95,0,0,7);ctx.fill();
+      ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(X+R*.12,Y+R*.35,R*.4,R*.66,0,0,7);ctx.fill();
+      ctx.beginPath();ctx.arc(X-R*.05,Y-R*.55,R*.14,0,7);ctx.fill();
+      ctx.fillStyle="#f2651d";ctx.beginPath();ctx.moveTo(X+R*.3,Y-R*.5);ctx.lineTo(X+R*.85,Y-R*.38);ctx.lineTo(X+R*.3,Y-R*.3);ctx.fill();
+      ctx.fillRect(X-R*.35,Y+R*1.02,R*.3,R*.14);ctx.fillRect(X+R*.1,Y+R*1.02,R*.3,R*.14); };
+    const icon = (x,y,type) => { const X=x*t, Y=y*th, m=t*.12;
+      const box=(f,s)=>{ctx.fillStyle=f;ctx.fillRect(X+m,Y+m,t-2*m,th-2*m);if(s){ctx.strokeStyle=s;ctx.lineWidth=Math.max(1,t*.08);ctx.strokeRect(X+m,Y+m,t-2*m,th-2*m)}};
+      switch(type){
+        case "wind_turbine": ctx.strokeStyle="#fff";ctx.lineWidth=Math.max(1.5,t*.1);ctx.beginPath();ctx.moveTo(X+t/2,Y+th*.95);ctx.lineTo(X+t/2,Y+th*.45);for(let i=0;i<3;i++){const a=i*2.094+D.tick*.3;ctx.moveTo(X+t/2,Y+th*.45);ctx.lineTo(X+t/2+Math.cos(a)*t*.45,Y+th*.45+Math.sin(a)*t*.45)}ctx.stroke();break;
+        case "satellite_dish": case "broken_dish": ctx.fillStyle=type==="broken_dish"?"#8d9497":"#fff";ctx.beginPath();ctx.arc(X+t*.5,Y+th*.45,t*.42,Math.PI*.15,Math.PI*1.15);ctx.fill();ctx.fillStyle="#333";ctx.fillRect(X+t*.45,Y+th*.5,t*.1,th*.45);break;
+        case "computer": box("#1b2a30","#f2651d");ctx.fillStyle="#7ff0c8";ctx.fillRect(X+t*.25,Y+th*.25,t*.5,th*.35);break;
+        case "campfire": case "furnace": box(type==="furnace"?"#58534f":"#3a2b20");ctx.fillStyle="#f2651d";ctx.beginPath();ctx.moveTo(X+t*.3,Y+th*.8);ctx.lineTo(X+t*.5,Y+th*.25);ctx.lineTo(X+t*.7,Y+th*.8);ctx.fill();break;
+        case "igloo": ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(X+t/2,Y+th*.85,t*.45,Math.PI,0);ctx.fill();ctx.fillStyle="#7da8bc";ctx.fillRect(X+t*.42,Y+th*.6,t*.16,th*.25);break;
+        case "pebble_nest": ctx.fillStyle="#8b857c";for(let i=0;i<8;i++){const a=i*.785;ctx.beginPath();ctx.arc(X+t/2+Math.cos(a)*t*.3,Y+th/2+Math.sin(a)*t*.3,t*.1,0,7);ctx.fill()}break;
+        case "crate": box("#c98c3c","#6e4a1c");break;
+        default: box({workbench:"#9a6b3f",electronics_bench:"#2f6f8f",solar_panel:"#20406b",desk:"#8a6a48",locker:"#7c8a91",dead_terminal:"#333",snow_wall:"#fff",ice_wall:"#bfe3f0"}[type]||"#ccc","rgba(0,0,0,.35)");
+      } };
+    for (const [x,y,type] of D.structs) icon(x,y,type);
+    for (const [x,y] of D.npcs) penguin(x,y,.42,false);
+    penguin(p.x,p.y,.62,true);
+    // labels
+    ctx.font = `700 ${Math.max(11,t*1.1)}px "Atkinson Hyperlegible", sans-serif`; ctx.textAlign="center";
+    const label=(txt,x,y)=>{ctx.lineWidth=4;ctx.strokeStyle="rgba(13,42,59,.85)";ctx.strokeText(txt,x*t+t/2,y*th);ctx.fillStyle="#fff";ctx.fillText(txt,x*t+t/2,y*th)};
+    if (D.labels.colony) label("Colony", D.labels.colony[0], D.labels.colony[1]-2.2);
+    if (D.labels.station) label("Old station", D.labels.station[0], D.labels.station[1]-4);
+    if (D.night) { ctx.fillStyle="rgba(5,15,40,.28)"; ctx.fillRect(0,0,cv.width,cv.height); }
+  };
+  const ro = new ResizeObserver(draw); ro.observe(fig);
+  document.fonts && document.fonts.ready.then(draw);
+}
+}
+</script>
+</body>
+</html>

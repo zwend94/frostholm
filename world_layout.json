@@ -1,0 +1,16 @@
+{
+  "W": 160, "H": 100, "home_offset": [30, 20],
+  "islands": [
+    {"name": "Skua Rock", "cx": 112, "cy": 19, "rx": 6.2, "ry": 4.8, "seed": 41, "kind": "rocky", "climb": [[114, 21], [113, 21], [112, 21], [112, 20], [112, 19]]},
+    {"name": "Glacier Bay", "cx": 15, "cy": 40, "rx": 11.5, "ry": 15, "half": 5.5, "seed": 23, "kind": "fjord"},
+    {"name": "Rust Harbour", "cx": 64, "cy": 82, "rx": 21, "ry": 14, "seed": 57, "kind": "harbour"},
+    {"name": "the Standing Ice", "cx": 138, "cy": 60, "rx": 17, "ry": 21, "seed": 71, "kind": "bergs", "giants": [
+      [0, 0, 5.8, 4.6, "table", 3, 0.3], [-9, -9.5, 4.4, 6.2, "arch", 8, 0.5], [8.5, -11, 3.6, 8.2, "spire", 12, 0], [9.5, 8.5, 4.8, 4.2, "step", 17, 0.9],
+      [-8.5, 9.5, 3.2, 3, "blue", 21, 0], [1, -18, 3.4, 4.4, "arch", 26, 2.2], [-0.5, 17, 3.6, 6.6, "spire", 33, 1], [14, -1.5, 2.6, 3.6, "step", 38, 2], [-14.5, 0.5, 2.4, 2.4, "blue", 45, 1]]},
+    {"name": "the southern floes", "cx": 50, "cy": 64, "rx": 15, "ry": 4.5, "seed": 5, "kind": "ice"},
+    {"name": "the southern floes", "cx": 74, "cy": 66, "rx": 9, "ry": 3.2, "seed": 9, "kind": "ice"},
+    {"name": "the eastern pack", "cx": 105, "cy": 59, "rx": 10, "ry": 7.5, "seed": 13, "kind": "ice"},
+    {"name": "the western brash", "cx": 32, "cy": 67, "rx": 6, "ry": 4, "seed": 31, "kind": "ice"},
+    {"name": "the far pack", "cx": 106, "cy": 86, "rx": 15, "ry": 5, "seed": 17, "kind": "ice"}
+  ]
+}

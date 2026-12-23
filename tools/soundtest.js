@@ -1,0 +1,43 @@
+// Renders short scenes of the island's sound to files and checks them: something is heard, nothing clips, storms are louder than calm days,
+// the station muffles, the surf keeps time with the waves, and the button turns it all on and off.   node tools/soundtest.js [folder for wav files]
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'); const dir = process.argv[2];
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=user-gesture-required'] }), p = await b.newPage({ viewport: { width: 640, height: 420 } }), errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto('http://localhost:8765/index.html'); await p.waitForFunction(() => window.FrostView && window.FrostSound, null, { timeout: 45000 }); await p.waitForTimeout(1500);
+  let bad = 0; const ok = (n, v, x) => { if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + n + (x === undefined ? '' : '  ' + x)); };
+  ok('off by default', await p.evaluate(() => !FrostSound.on && document.getElementById('sound').textContent === 'Sound: off'));
+  if (await p.isVisible('#openMore')) await p.click('#openMore'); // on a narrow screen the sound button lives under More
+  await p.click('#sound'); await p.waitForFunction(() => document.getElementById('sound').textContent !== 'Sound: off', null, { timeout: 8000 }).catch(() => {});
+  ok('a click turns it on', await p.evaluate(() => FrostSound.on && document.getElementById('sound').getAttribute('aria-pressed') === 'true'), await p.evaluate(() => document.getElementById('sound').textContent));
+  await p.waitForTimeout(2500); await p.keyboard.press('m'); await p.waitForTimeout(300);
+  ok('M turns it off', await p.evaluate(() => !FrostSound.on && document.getElementById('sound').textContent === 'Sound: off'));
+  const run = async (name, setup, sec) => {
+    const r = await p.evaluate(async ([setup, sec]) => {
+      window.requestAnimationFrame = () => 0; const S = FrostSim, V = FrostView; S.clock.paused = false; S.clock.hush = false;
+      window.KIND = (k, wind) => { const a = V.air; S.weather.kind = k; S.weather.wind = a.wind = wind; a.gust = 1; a.sleet = k === 'sleet' ? 1 : 0; a.snow = k === 'snow' ? 1 : k === 'blizzard' ? 2.5 : 0; a.storm = k === 'blizzard' ? 1 : 0; a.dir = 3.14; V.sea.u.uSwell.value.first = undefined; V.sea.update(50, 0.1, wind, 3.14); };
+      window.EAR = (x, y, z, lx, lz) => { V.camera.position.set(x, y, z); V.camera.lookAt(lx, y, lz); V.camera.updateMatrixWorld(); }; for (const a of S.agents) { a.speech = null; a.x = a.x; }
+      const q = new Function('S', 'V', 'return (' + setup + ')')(S, V)() || {}; const rate = 32000, c = new OfflineAudioContext(2, rate * sec, rate), e = FrostSound.make(c, V); e.volume(0.85, 0.01);
+      for (let k = 1; k < sec * 10; k++) c.suspend(k / 10).then(() => { const t = 50 + k / 10; V.air.gust = FrostWeather.gust(t, V.air.wind); V.sea.update(t, 0.1, V.air.wind, 3.14); e.tick(0.1); if (q.at) q.at(k, e); c.resume(); });
+      const buf = await c.startRendering(), L = buf.getChannelData(0), Rr = buf.getChannelData(1); let peak = 0, sum = 0, dl = 0; const n = L.length, from = rate; const envl = []; let acc = 0; for (let i = from; i < n; i++) { const a = Math.abs(L[i]), d = Math.abs(Rr[i]); peak = Math.max(peak, a, d); const s = L[i] * L[i] + Rr[i] * Rr[i]; sum += s; acc += s; dl += Math.pow(L[i] - Rr[i], 2); if ((i - from) % (rate / 10) === rate / 10 - 1) { envl.push(Math.sqrt(acc / (rate / 5))); acc = 0; } }
+      // brightness: share of energy above about 1.5 kHz, with a one-pole filter
+      let lp = 0, hi = 0; for (let i = from; i < n; i++) { lp += (L[i] - lp) * 0.25; hi += (L[i] - lp) * (L[i] - lp); }
+      const wav = new Int16Array(n * 2); for (let i = 0; i < n; i++) { wav[i * 2] = Math.max(-1, Math.min(1, L[i])) * 32767; wav[i * 2 + 1] = Math.max(-1, Math.min(1, Rr[i])) * 32767; } let s = ''; const u8 = new Uint8Array(wav.buffer); for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+      return { peak, rms: 20 * Math.log10(Math.sqrt(sum / (2 * (n - from))) + 1e-9), side: dl / sum, bright: 10 * Math.log10(hi / sum + 1e-9), env: envl, pcm: btoa(s), rate, voices: e.voices };
+    }, [setup, sec]);
+    if (dir) { const pcm = Buffer.from(r.pcm, 'base64'), h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(r.rate, 24); h.writeUInt32LE(r.rate * 4, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40); fs.writeFileSync(path.join(dir, name + '.wav'), Buffer.concat([h, pcm])); }
+    delete r.pcm; console.log(`     ${name.padEnd(12)} rms ${r.rms.toFixed(1)} dB, peak ${r.peak.toFixed(2)}, bright ${r.bright.toFixed(1)}, width ${r.side.toFixed(2)}, voices left ${r.voices}`); return r;
+  };
+  const quiet = 'S.agents.concat(S.extras).forEach(a => { a.qx = a.x; }); ';
+  const calm = await run('calm', "() => { KIND('clear', 2); EAR(98, 1, 44, 110, 40); }", 14), storm = await run('storm', "() => { KIND('blizzard', 6); EAR(98, 1, 44, 110, 40); }", 14), sleet = await run('sleet', "() => { KIND('sleet', 4); EAR(98, 1, 44, 110, 40); }", 8);
+  const inside = await run('inside', "() => { KIND('blizzard', 6); EAR(90, 1, 44, 92, 44); }", 8), hush = await run('hush', "() => { KIND('clear', 2); S.clock.hush = true; EAR(98, 1, 44, 110, 40); }", 8);
+  const colony = await run('colony', "() => { KIND('clear', 1); const o = S.extras.concat(S.agents).filter(a => !a.swimming)[0]; EAR(o.x + 1, 1, o.y + 3, o.x, o.y); let n = 0; return { at(k, e) { if (k % 22 === 5) { const all = S.extras.concat(S.agents); e.bray(all[n++ % all.length], o.x + n % 3, o.y, 0.8); } } }; }", 14);
+  const events = await run('events', "() => { KIND('clear', 1); EAR(30, 1.5, 40, 20, 40); const L = [['step', 30, 39, 'N'], ['step', 30, 39, 'B'], ['blow', 28, 36], ['bolt', 34, 40], ['groan', 18, 40, 1], ['fall', 18, 40, 1]]; return { at(k, e) { if (k === 5) L.slice(0, 2).forEach(l => e.on[l[0]](...l.slice(1))); if (k === 15) e.on.blow(28, 36); if (k === 30) e.on.bolt(34, 40); if (k === 80) e.on.groan(18, 40, 1); if (k === 110) e.on.fall(18, 40, 1); } }; }", 18);
+  const ruinQuiet = await run('ruinQuiet', "() => { KIND('clear', 0.5); EAR(66, 1.2, 81, 68.5, 85.5); }", 10), ruin = await run('ruin', "() => { KIND('clear', 0.5); EAR(66, 1.2, 81, 68.5, 85.5); return { at(k, e) { if (k === 5) e.on.bell(68.5, 85.5, 1); if (k === 60) e.on.iron(72, 83, 0.8); if (k === 85) e.on.creak(73, 83, 1); } }; }", 10);
+  const bird = await run('bird', "() => { KIND('clear', 0.5); EAR(66, 1.2, 81, 68.5, 85.5); const q = S.agents[0]; return { at(k, e) { if (k === 15) e.on.splash(67, 82, 1); if (k === 45) e.on.call(67, 82, { q, level: 0.8, n: 5, step: 0.42 }); } }; }", 10);
+  for (const [n, r] of Object.entries({ calm, storm, sleet, inside, hush, colony, events, ruinQuiet, ruin, bird })) ok(n + ' is heard and does not clip', r.rms > -62 && r.peak < 0.99 && r.rms < -9);
+  ok('a storm is louder than a calm day', storm.rms > calm.rms + 6, (storm.rms - calm.rms).toFixed(1) + ' dB'); ok('the station muffles a storm', inside.rms < storm.rms - 3 && inside.bright < storm.bright - 1.5, `${inside.rms.toFixed(1)} against ${storm.rms.toFixed(1)} dB`); ok('hush quietens the wind', hush.rms < calm.rms + 3);
+  const e = storm.env, mean = e.reduce((a, x) => a + x, 0) / e.length, swing = Math.sqrt(e.reduce((a, x) => a + (x - mean) ** 2, 0) / e.length) / mean; ok('surf and gusts rise and fall', swing > 0.08, swing.toFixed(2)); ok('no voice is left hanging', events.voices < 3 && ruin.voices < 3, events.voices + ' ' + ruin.voices); ok('the bell and the iron stand out from the quiet', Math.max(...ruin.env) > Math.max(...ruinQuiet.env) * 1.5, (Math.max(...ruin.env) / Math.max(...ruinQuiet.env)).toFixed(1) + ' times');
+  ok('a splash and a long call stand out from the quiet', Math.max(...bird.env.slice(0, bird.env.length * 0.35 | 0)) > Math.max(...ruinQuiet.env) * 1.4 && Math.max(...bird.env.slice(bird.env.length * 0.45 | 0)) > Math.max(...ruinQuiet.env) * 1.4, [bird.env.slice(0, bird.env.length * 0.35 | 0), bird.env.slice(bird.env.length * 0.45 | 0)].map(x => (Math.max(...x) / Math.max(...ruinQuiet.env)).toFixed(1)).join(' and ') + ' times'); ok('no call is left hanging', bird.voices < 3, bird.voices);
+  ok('no errors', !errs.length, errs.slice(0, 4).join(' | ')); await b.close(); process.exit(bad ? 1 : 0);
+})();

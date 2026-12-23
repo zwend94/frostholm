@@ -1,0 +1,11 @@
+// How a colony does over many days, with the whole civilization running: node tools/societytest.js [days] [seed] [speed]. One line per 3 days, then the deaths and the worst fall.
+const { S, C, Y, F } = require("./env.js")(+process.argv[3] || 0), days = +process.argv[2] || 50, sp = +process.argv[4] || 16;
+S.clock.speed = sp; const end = S.clock.min + days * 1440, t0 = Date.now(), pop = [], dt = sp > 4 ? 0.05 : 0.25; let last = 0; const who = {}, quiet = !!process.env.QUIET;
+S.onFeed(e => { if (e.kind === "death" && / dies: /.test(e.text)) { const d = S.dayOf(e.min), c = /dies: (.*), aged/.exec(e.text)[1]; (who[c] = who[c] || []).push(d); } if (process.env.FEED && new RegExp(process.env.FEED).test(e.kind + " " + e.text)) console.log("   ", S.dayOf(e.min), S.hhmm(e.min), e.text); });
+while (S.clock.min < end) {
+  F.t += dt * 1000; S.update(dt); const d = S.dayOf(S.clock.min); if (d === last) continue; last = d; const A = S.agents, food = A.map(a => a.needs.food).sort((x, y) => x - y); pop.push(A.length);
+  if (!quiet && d % 3 === 0) console.log(`day ${d}: ${A.length} named, ${A.filter(S.isChick).length} chicks, ${S.eggs.length} eggs | sea ${Math.round(S.sea.fish)} bay ${Math.round(S.sea.bay)} store ${C.store} | food median ${Math.round(food[food.length >> 1] || 0)}, lowest ${Math.round(food[0] || 0)} | laws ${Y.laws.map(l => l.id).join(" ") || "none"} | ${C.ERAS[C.era]}`);
+}
+let fall = 0, peak = 0, at = 0; pop.forEach((n, i) => { peak = Math.max(peak, n); if (peak >= 12 && 1 - n / peak > fall) { fall = 1 - n / peak; at = i; } });
+console.log(`seed ${process.argv[3] || 0}: ${days} days, ends with ${S.agents.length}, peak ${Math.max(...pop)}, lowest after day 5 ${Math.min(...pop.slice(5))}, worst fall ${Math.round(fall * 100)}% (day ${at + S.dayOf(end) - pop.length}) | deaths ${Object.entries(who).map(([c, l]) => `${c} ${l.length} [${l.join(" ")}]`).join("; ")} | births ${S.tally.births} joined ${S.tally.joined} | laws ${Y.laws.map(l => l.id + " d" + l.day + " " + l.yes + "-" + l.no).join(", ")} | stored ${Y.stored} | ${C.ERAS[C.era]} | ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+process.exitCode = S.agents.length < 5 || S.agents.some(a => !isFinite(a.x + a.hp)) ? 1 : 0;

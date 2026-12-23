@@ -1,0 +1,9 @@
+// What a frame costs with and without the water's reflections (draw calls, triangles, heaviest objects). usage: node tools/costtest.js (serve game/ on 8765 first)
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); const p = await b.newPage({ viewport: { width: 900, height: 560 } });
+ await p.goto('http://localhost:8765/index.html'); await p.waitForFunction(() => window.FrostView && FrostView.stats, null, { timeout: 45000 });
+ const r = await p.evaluate(async () => { window.FROST_STILL = true; const V = FrostView, I = V.renderer.info, S = FrostSim, a = S.agents[1]; S.clock.paused = true; a.x = 68; a.y = 19; V.setTarget(a); I.autoReset = false; const out = [];
+  const m = async (n, label) => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); I.reset(); const t = performance.now(); for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame); out.push(label + ': ' + ((performance.now() - t) / n).toFixed(0) + ' ms, ' + Math.round(I.render.calls / n) + ' calls, ' + Math.round(I.render.triangles / n / 1000) + 'k tris'); };
+  await m(12, 'with mirror'); V.mirror.on = false; await m(12, 'without mirror'); V.renderer.shadowMap.autoUpdate = false; const by = {}; V.scene.traverseVisible(o => { if (!o.geometry || !o.layers.test(V.camera.layers)) return; const g = o.geometry, k = (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : g.isInstancedBufferGeometry ? g.instanceCount : 1); const n = (o.isInstancedMesh ? 'inst ' : '') + g.type + '/' + Math.round(k / (o.count || 1)); by[n] = (by[n] || [0, 0]); by[n][0] += k; by[n][1]++; });
+  out.push(...Object.entries(by).sort((x, y) => y[1][0] - x[1][0]).slice(0, 10).map(e => e[0] + ' ' + Math.round(e[1][0] / 1000) + 'k in ' + e[1][1])); return out; });
+ console.log(r.join('\n')); await b.close(); })();

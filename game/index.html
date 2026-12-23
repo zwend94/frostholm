@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Frostholm</title>
+<meta name="claude:search" content="Frostholm: a third-person 3D world where Claude lives as a gentoo penguin. Every penguin has its own small neural network that learns from its life. Watch them fish, fight, raise chicks, swim to a calving glacier, carry relics home from a ruined whaling station, discover ideas, build a village and the Thinking Stone, and slowly notice that someone is watching. Talk to them out loud, and hear the wind, the surf and the colony. A life simulation god game with saves: curse them, smite them, bless them or raise the dead.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Saira+Stencil+One&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: a field station's window onto the island. Calm, specific, a little wry; the penguins speak, the interface stays quiet.
+IDEA: you are watching a living island over a penguin's shoulder. Everything you can read (plans, thoughts, gossip) is what the simulation is actually doing.
+PICTURE: a third-person game camera low behind a gentoo on a grey shingle beach, cold sea, snow on the peaks; frosted glass panels at the edges like condensation on a hut window.
+COLOUR: the scene brings the colour. Panels are smoked glass (ink #0e161c at 82%, so that text keeps its contrast in front of bright snow). Text is frost white #eef3f6 with muted #b4c2cb. Each penguin's scarf colour marks it everywhere (Claude #d97757, Kesk #2f6f73, Pip #e0b43a, Juniper #3d6fb6, Halvard #b03a55, Saffi #57a773). One signal colour for Claude-voiced lines: #c9a0ff, the aurora's top edge. One for a penguin's own network: #7fe3cf, the light inside the Thinking Stone.
+TYPE: Saira Stencil One for the island's name only (painted on a crate). Atkinson Hyperlegible for everything else, 13-15px, numbers tabular.
+LAYOUT: full-bleed 3D view. Top: name, clock and weather. Left: the penguin you follow (plan, thought, needs, memories, a way to whisper). Right: the island's feed. Bottom: who to follow, camera, time, minds. The age of the civilization is a chip at the top that opens what they know, built and wrote. On a phone the dock has two rows, who and what to open, and the rest folds away under More; the side panels become drawers above it, and the picture moves up so the penguin stays in sight.
+*/
+:root {
+  --ink: rgba(14, 22, 28, 0.82); --ink-solid: #0e161c; --line: rgba(238, 243, 246, 0.14);
+  --text: #eef3f6; --muted: #b4c2cb; --faint: #9dafb8; --accent: #d97757; --voiced: #c9a0ff; --mind: #7fe3cf;
+  --font: "Atkinson Hyperlegible", system-ui, sans-serif; --stencil: "Saira Stencil One", "Atkinson Hyperlegible", sans-serif;
+  --r: 12px; --vh: 100vh; --topH: 48px; --kb: 0px; --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+}
+@supports (height: 100dvh) { :root { --vh: 100dvh; } }
+[data-theme="light"] { --ink: rgba(246, 249, 251, 0.89); --ink-solid: #f6f9fb; --line: rgba(14, 22, 28, 0.14); --text: #0e161c; --muted: #44535c; --faint: #4e5e67; --voiced: #6b3fb0; --mind: #0b6b5c; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b141a; color: var(--text); font: 14px/1.4 var(--font); -webkit-font-smoothing: antialiased; }
+canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+canvas#view:active { cursor: grabbing; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--mind); outline-offset: 2px; } canvas#view:focus-visible { outline-offset: -5px; } .seg button:focus-visible, .tabs button:focus-visible { outline-offset: -2px; }
+.vh { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.glass { background: var(--ink); border: 1px solid var(--line); border-radius: var(--r); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25); }
+
+/* top bar */
+#top { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; gap: 10px; align-items: center; pointer-events: none; z-index: 20; }
+#top > * { pointer-events: auto; }
+.brand { margin: 0; font: 22px/1 var(--stencil); letter-spacing: 0.04em; padding: 9px 14px 8px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip .k { color: var(--muted); }
+#top .spacer { flex: 1; }
+#top a, .linkbtn { color: var(--text); text-decoration: none; padding: 8px 12px; border-radius: var(--r); }
+#top a:hover, .linkbtn:hover { background: rgba(255, 255, 255, 0.08); }
+
+/* cinema: the panels step back, and the picture gets bars and a caption */
+#film { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
+#film .bar { position: absolute; left: 0; right: 0; height: 7.5vh; background: #05090c; transition: transform 0.7s ease; }
+#film .bar:nth-child(1) { top: 0; transform: translateY(-101%); } #film .bar:nth-child(2) { bottom: 0; transform: translateY(101%); }
+#film .cap { position: absolute; left: max(20px, 4vw); right: max(20px, 4vw); top: calc(7.5vh + 18px); max-width: 560px; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75), 0 0 18px rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity 0.6s; }
+#film .cap b { display: block; font: 27px/1.1 var(--stencil); letter-spacing: 0.03em; } #film .cap span { display: block; margin-top: 5px; font-size: 15px; line-height: 1.35; }
+#film .sub { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(7.5vh + 16px); width: max-content; max-width: min(720px, calc(100vw - 32px)); text-align: center; text-wrap: balance; color: #fff; font-size: 18px; line-height: 1.35; padding: 4px 12px 5px; border-radius: 6px; background: rgba(5, 9, 12, 0.5); display: none; } #film .sub b { color: var(--who, #fff); font-weight: 700; }
+#top, #card, #feed, #dock { transition: opacity 0.45s; }
+body.film.still :is(#top, #card, #feed, #dock) { opacity: 0; pointer-events: none; } body.film.still #top > * { pointer-events: none; }
+body.film.still #film .bar { transform: none; } body.film.still #film .cap.on { opacity: 1; } body.film.still #labels, body.film #help { display: none; } body.film.still #film .sub.on { display: block; } body.film.still canvas#view { cursor: none; }
+@media (max-width: 860px) { #film .cap b { font-size: 22px; } #film .cap span { font-size: 14px; } #film .sub { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { #film .bar, #film .cap, #top, #card, #feed, #dock { transition: none; } }
+
+/* follow card */
+#card { position: fixed; left: 12px; top: 64px; width: 310px; max-height: calc(var(--vh) - var(--dockH, 100px) - 100px); overflow: auto; padding: 14px 16px 16px; z-index: 15; scrollbar-width: thin; }
+#card h2 { margin: 0; font-size: 22px; display: flex; align-items: baseline; gap: 8px; }
+#card h2 .dotc { width: 12px; height: 12px; border-radius: 50%; display: inline-block; transform: translateY(1px); }
+#card .role { color: var(--muted); font-size: 13px; }
+.sec { margin-top: 12px; }
+.sec h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
+.goal { font-size: 15px; font-weight: 700; }
+.goal .why { font-weight: 400; color: var(--muted); font-size: 13px; }
+ol.plan { margin: 6px 0 0; padding-left: 20px; color: var(--muted); }
+ol.plan li.now { color: var(--text); font-weight: 700; }
+ol.plan li.done { text-decoration: line-through; opacity: 0.6; }
+.thought { font-style: italic; color: var(--text); border-left: 3px solid var(--scarf, var(--accent)); padding: 2px 0 2px 10px; }
+.needs { display: grid; grid-template-columns: 58px 1fr 30px; gap: 5px 8px; align-items: center; font-size: 12.5px; }
+.needs .bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+[data-theme="light"] .needs .bar { background: rgba(0, 0, 0, 0.1); }
+.needs .bar i { display: block; height: 100%; border-radius: 3px; background: #8fc3a0; transition: width 0.6s; }
+.needs .bar i.low { background: #e48a6a; }
+.needs .v { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rels, .mems { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.rels li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.rels li span:last-child { color: var(--muted); }
+.mems li { padding: 5px 0; border-top: 1px solid var(--line); color: var(--muted); }
+.mems li:first-child { border-top: 0; }
+.mems li b { color: var(--text); font-weight: 400; }
+.mems .said { color: var(--mind); margin-top: 3px; } .mems .src { border: 1px solid currentColor; border-radius: 99px; padding: 0 6px; font-size: 11.5px; white-space: nowrap; }
+.mems .imp { color: var(--faint); font-size: 11px; margin-left: 4px; }
+form.whisper { display: flex; gap: 6px; margin-top: 6px; }
+form.whisper input { flex: 1; min-width: 0; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 8px 10px; font: inherit; }
+[data-theme="light"] form.whisper input { background: rgba(0, 0, 0, 0.05); }
+form.whisper button, .btn { background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px; cursor: pointer; }
+.btn.on { background: rgba(255, 255, 255, 0.18); font-weight: 700; }
+.btn:hover, form.whisper button:hover { background: rgba(255, 255, 255, 0.18); }
+[data-theme="light"] .btn, [data-theme="light"] form.whisper button { background: rgba(0, 0, 0, 0.05); }
+.hint { color: var(--faint); font-size: 12.5px; margin-top: 4px; }
+
+/* feed */
+#feed { position: fixed; right: 12px; top: 64px; width: 330px; max-height: calc(var(--vh) - var(--dockH, 100px) - 100px); display: flex; flex-direction: column; z-index: 15; }
+#feed header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; }
+#feed header h2 { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+#feedList { overflow: auto; padding: 0 14px 12px; scrollbar-width: thin; }
+.ev { padding: 9px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.ev:first-child { border-top: 0; }
+.ev .meta { color: var(--faint); font-size: 12px; display: flex; gap: 6px; align-items: center; margin-bottom: 3px; }
+.ev .src { border: 1px solid currentColor; border-radius: 99px; padding: 0 6px; font-size: 11.5px; }
+.ev .src.claude { color: var(--voiced); }
+.ev .line { margin: 2px 0; }
+.ev .line b { font-weight: 700; }
+.colony { padding: 0 14px 10px; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.ev.death { border-left: 3px solid #d0523f; padding-left: 9px; }
+.ev.life { border-left: 3px solid #6fb389; padding-left: 9px; }
+#who { max-width: min(560px, calc(100vw - 40px)); overflow-x: auto; scrollbar-width: thin; overscroll-behavior-x: contain; }
+#who button { flex: none; }
+.ev.world { color: var(--muted); font-style: italic; }
+
+/* dock */
+#dock { position: fixed; left: 12px; right: 12px; margin: 0 auto; width: fit-content; bottom: 12px; display: flex; gap: 6px; align-items: center; padding: 6px; z-index: 20; flex-wrap: wrap; justify-content: center; }
+.seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+[data-theme="light"] .seg { background: rgba(0, 0, 0, 0.04); }
+.seg button { background: none; border: 0; padding: 7px 10px; border-radius: 8px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.seg button:hover { background: rgba(255, 255, 255, 0.08); }
+.seg button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.18); font-weight: 700; }
+[data-theme="light"] .seg button[aria-pressed="true"] { background: rgba(0, 0, 0, 0.1); }
+.sw { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+#minds { display: inline-flex; align-items: center; gap: 8px; }
+#minds .state { color: var(--muted); font-size: 12px; }
+#minds.on .state { color: var(--voiced); }
+.drawer-btn { display: inline-flex; justify-content: center; align-items: center; } #openMore { display: none; } #dock .btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.2); font-weight: 700; } [data-theme="light"] #dock .btn[aria-expanded="true"] { background: rgba(0, 0, 0, 0.12); } #more { display: contents; } #more .hint { display: none; }
+#card:not(.open), #feed:not(.open) { display: none; }
+#card, #feed, #civ { top: calc(var(--topH, 46px) + var(--st, 0px) + 18px) !important; max-height: calc(var(--vh) - var(--dockH, 100px) - var(--topH, 46px) - var(--st, 0px) - 40px) !important; }
+#goal { position: fixed; top: calc(62px + var(--st, 0px)); left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); padding: 7px 10px 9px; z-index: 14; font-size: 13.5px; box-sizing: border-box; }
+#goal .g-row { display: flex; align-items: center; gap: 10px; justify-content: space-between; } #g-text { min-width: 0; line-height: 1.3; } #goal .btn.small { margin: 0; flex: none; min-height: 32px; } #g-skip[aria-pressed="true"] { font-weight: 700; background: rgba(255, 255, 255, 0.2); }
+#g-bar { height: 4px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; } #g-bar i { display: block; height: 100%; width: 0; background: var(--mind); } #g-bar[hidden] { display: none; }
+#tapsound { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--dockH, 100px) + 14px); display: flex; gap: 10px; align-items: center; padding: 6px 8px 6px 12px; z-index: 17; font-size: 13.5px; white-space: nowrap; } #tapsound[hidden] { display: none; } #tapsound .btn.small { margin: 0; min-height: 36px; } #tapsound .linkbtn { background: none; border: 0; cursor: pointer; min-height: 36px; }
+body.tap-ask #help, body.panel-open #help { display: none; }
+#c-mind > summary { cursor: pointer; } #c-mind > summary h3 { display: inline; }
+#f-chat { align-self: flex-start; margin: 0 14px 6px; background: none; border: 0; padding: 4px 0; cursor: pointer; color: var(--mind); font-size: 12.5px; min-height: 28px; }
+#feedList:not(.all) .ev.chat { display: none; } .ev .times { color: var(--faint); font-weight: 700; }
+body.film.still #goal, body.film.still #tapsound, body.in-orbit #goal, body.in-orbit #tapsound { opacity: 0; pointer-events: none; }
+
+/* to space */
+#space { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--topH) + 14px); width: min(320px, calc(100vw - 16px)); padding: 9px 12px 10px; z-index: 13; font-size: 13.5px; line-height: 1.35; }
+#space[hidden], #space button[hidden], body.film #space { display: none; }
+#space .sp-head { display: flex; justify-content: space-between; align-items: center; }
+#space .linkbtn { background: none; border: 0; cursor: pointer; }
+#space .sp-act { display: flex; gap: 6px; margin-top: 7px; } #space .sp-act:not(:has(button:not([hidden]))) { display: none; }
+#space .sp-act button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: rgba(127, 140, 150, 0.2); cursor: pointer; }
+#space #sp-go { background: #a32a1c; border-color: #c9493a; color: #fff; font-weight: 700; }
+body.in-orbit #card, body.in-orbit #feed { visibility: hidden; }
+#sp-fade { position: fixed; inset: 0; background: #02050a; pointer-events: none; opacity: 0; z-index: 11; }
+#sp-fade.on { animation: spfade 1.6s ease-out; }
+@keyframes spfade { 0% { opacity: 1; } 30% { opacity: 1; } 100% { opacity: 0; } }
+
+/* god powers */
+#god, #places { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--dockH, 100px) + 20px); width: min(440px, calc(100vw - 16px)); max-height: calc(var(--vh) - var(--dockH, 100px) - 90px); overflow: auto; padding: 12px 14px; z-index: 18; }
+#god[hidden], #places[hidden] { display: none; }
+#god header, #places header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+#god h2, #places h2 { margin: 0; font-size: 16px; }
+.powers button[aria-pressed="true"] { border-color: currentColor; background: rgba(255, 255, 255, 0.2); }
+[data-theme="light"] .powers button[aria-pressed="true"] { background: rgba(0, 0, 0, 0.12); }
+#places button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#god .linkbtn, #places .linkbtn { background: none; border: 0; cursor: pointer; }
+.powers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.powers button { text-align: left; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; cursor: pointer; min-height: 44px; }
+[data-theme="light"] .powers button { background: rgba(0, 0, 0, 0.05); }
+.powers button:hover { background: rgba(255, 255, 255, 0.18); }
+.powers button:disabled { opacity: 0.45; cursor: default; }
+.powers b, .powers span { display: block; }
+.powers span { color: var(--muted); font-size: 12.5px; }
+.powers .wide { grid-column: 1 / -1; background: #a32a1c; border-color: #c9493a; color: #fff; }
+[data-theme="light"] .powers .wide { background: #a32a1c; }
+.powers .wide:hover { background: #bb3626; }
+.powers .wide span { color: #ffe1db; }
+.ev.god { border-left: 3px solid #e0b43a; padding-left: 9px; }
+.rage .brand { color: #ff8f7d; }
+[data-theme="light"].rage .brand { color: #a32a1c; }
+
+/* mind and civilization */
+.mindhead { display: flex; justify-content: space-between; align-items: center; font-size: 15px; }
+.tests { margin: 0; padding: 0; list-style: none; font-size: 13px; } .tests li { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; padding: 5px 0; } .tests .v { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; } .tests li.ok .v { color: var(--text); } .tests .tb { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 3px; background: var(--line); } .tests .tb i { display: block; height: 100%; border-radius: 3px; background: var(--faint); } .tests li.ok .tb i { background: var(--mind); } .tests .tb b { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.steps { display: inline-flex; gap: 4px; } .steps i { width: 16px; height: 5px; border-radius: 3px; background: var(--line); } .steps i.on { background: var(--mind); }
+.own { margin: 6px 0; color: var(--mind); overflow-wrap: anywhere; }
+#c-net { display: block; width: 100%; height: auto; border-radius: 4px; background: #0b141a; }
+.ev .src.own, #t-log .src.own { color: var(--mind); }
+.ev.mind, .ev.address, .ev.ask { border-left: 3px solid var(--mind); padding-left: 9px; } .ev.address, .ev.ask { font-size: 14.5px; }
+.ev.civ, .ev.idea { border-left: 3px solid #8fb0c4; padding-left: 9px; }
+#openCiv { cursor: pointer; font: inherit; border: 1px solid var(--line); padding: 8px 12px; }
+#civ { position: fixed; right: 12px; top: 64px; width: 380px; max-height: calc(var(--vh) - var(--dockH, 100px) - 100px); overflow: auto; padding: 12px 16px 16px; z-index: 18; scrollbar-width: thin; }
+#civ[hidden], #v-slabsec[hidden] { display: none; }
+#civ header { display: flex; justify-content: space-between; align-items: center; } #civ header h2 { margin: 0; font-size: 18px; } #civ .linkbtn { background: none; border: 0; cursor: pointer; }
+.bar.big, .minds .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; } .bar.big { margin-top: 8px; } .bar.big i, .minds .bar i { display: block; height: 100%; background: var(--mind); border-radius: 3px; }
+.ideas { display: flex; flex-wrap: wrap; gap: 5px; } .idea { border: 1px solid var(--line); border-radius: 6px; padding: 2px 7px; font-size: 12.5px; color: var(--muted); } .idea.kept { color: var(--text); border-color: var(--mind); }
+.minds { margin: 0; padding: 0; list-style: none; font-size: 13px; } .minds li { display: grid; grid-template-columns: 100px 1fr 26px; gap: 8px; align-items: center; padding: 2px 0; } .minds .v { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+#civ summary { cursor: pointer; min-height: 24px; } #civ details p { margin: 8px 0; color: var(--muted); font-size: 13px; } #v-reset { margin-top: 14px; }
+#civ .tabs { margin: 8px 0 12px; } #civ .tabs button { flex: 1; justify-content: center; min-height: 36px; } .tabs button[aria-selected="true"] { background: rgba(255, 255, 255, 0.18); font-weight: 700; } [data-theme="light"] .tabs button[aria-selected="true"] { background: rgba(0, 0, 0, 0.1); }
+#civ [role="tabpanel"][hidden], #v-lawsec[hidden], #v-storesec[hidden], #v-alonesec[hidden], #v-tip[hidden] { display: none; }
+#v-net { position: relative; margin: 10px 0 8px; border-radius: 8px; background: var(--ink-solid); } #civ { --pair: #e76624; --fond: #338ced; --wary: #00a888; } [data-theme="light"] #civ { --pair: #f47230; --fond: #257de0; --wary: #00b894; }
+#v-svg { display: block; width: 100%; height: auto; touch-action: manipulation; } #v-svg .hit { cursor: pointer; fill: transparent; } #v-svg .dot { fill: var(--muted); stroke: var(--ink-solid); stroke-width: 2; pointer-events: none; } #v-svg .dot.near { fill: var(--text); } #v-svg .dot.me { fill: var(--who, var(--text)); stroke: var(--text); }
+#civ line { stroke-linecap: round; } #civ line.pair { stroke: var(--pair); stroke-width: 3.5; } #civ line.kin { stroke: var(--faint); stroke-width: 1.5; } #civ line.fond { stroke: var(--fond); stroke-width: 2; stroke-dasharray: 6 5; } #civ line.wary { stroke: var(--wary); stroke-width: 2.5; stroke-dasharray: 0.5 6; }
+#v-svg text { fill: var(--text); font: 12px var(--font); text-anchor: middle; paint-order: stroke; stroke: var(--ink-solid); stroke-width: 3.5px; pointer-events: none; }
+#v-tip { position: absolute; max-width: 210px; padding: 6px 9px; border-radius: 7px; background: var(--ink-solid); border: 1px solid var(--line); font-size: 12.5px; pointer-events: none; z-index: 2; } #v-tip b { display: block; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--muted); } .key span { display: inline-flex; align-items: center; gap: 6px; } .key svg { width: 26px; height: 8px; }
+.names button, .mems .nm { background: none; border: 0; padding: 0; color: var(--text); cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; min-height: 24px; } .names button:hover, .mems .nm:hover { text-decoration-color: currentColor; } .names { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.days { margin: 8px 0 0; padding: 0; list-style: none; } .days li { padding: 10px 0; border-top: 1px solid var(--line); } .days li:first-child { border-top: 0; padding-top: 2px; } .days .meta { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 3px; } .days .src { border: 1px solid currentColor; border-radius: 99px; padding: 0 6px; font-size: 11.5px; } .days .src.claude { color: var(--voiced); } .days p { margin: 0; line-height: 1.5; }
+.btn.small { margin-top: 8px; font-size: 13px; padding: 5px 10px; } .ev.council { color: var(--muted); } .ev.council b { color: var(--text); font-weight: 700; } .ev.journal { border-left: 3px solid var(--voiced); padding-left: 9px; }
+.civ-open #feed { visibility: hidden; }
+.awake #era { color: var(--mind); }
+
+/* talk bar */
+#talk { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--dockH, 100px) + 20px); width: min(560px, calc(100vw - 16px)); padding: 10px 14px 12px; z-index: 19; }
+#talk[hidden], #t-mic[hidden], #t-sound[hidden] { display: none; }
+#talk header { display: flex; justify-content: space-between; align-items: center; }
+#talk h2 { margin: 0; font-size: 16px; }
+#talk .linkbtn { background: none; border: 0; cursor: pointer; }
+#t-log { max-height: min(24vh, 200px); overflow: auto; font-size: 15px; scrollbar-width: thin; }
+#t-log p { margin: 6px 0; overflow-wrap: anywhere; }
+#t-log .src { border: 1px solid currentColor; border-radius: 99px; padding: 0 6px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+#t-log .src.claude { color: var(--voiced); }
+#t-form { display: flex; gap: 6px; margin-top: 8px; }
+#t-in { flex: 1; min-width: 0; min-height: 44px; font: inherit; font-size: 16px; color: var(--text); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+[data-theme="light"] #t-in { background: rgba(0, 0, 0, 0.05); }
+#t-mic { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; white-space: nowrap; }
+#t-mic i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+#talk[data-phase="listening"] #t-mic i { background: #e5533d; animation: hear 1s ease-in-out infinite alternate; }
+#talk[data-phase="listening"] #t-in { border-color: #e5533d; }
+#talk[data-phase="speaking"] #t-mic i { background: var(--voiced); border-radius: 2px; }
+#t-sound { width: 44px; height: 44px; flex: none; }
+#talk .hint { color: var(--muted); font-size: 13px; }
+@keyframes hear { to { transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { #t-mic i { animation: none !important; } }
+
+/* labels over penguins */
+#labels { position: fixed; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; }
+.tag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; will-change: transform; }
+.tag > * { transform: translate(-50%, -100%); }
+.tag .name { pointer-events: auto; cursor: pointer; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(14, 22, 28, 0.68); color: #fff; border-bottom: 2px solid var(--scarf); white-space: nowrap; }
+.tag.selected .name { background: rgba(14, 22, 28, 0.9); }
+.tag.far .name { font-size: 11.5px; padding: 1px 6px; }
+.tag .bubble { max-width: 240px; margin-bottom: 6px; background: #fbfcfd; color: #101820; padding: 7px 10px; border-radius: 12px; font-size: 13px; line-height: 1.3; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); position: relative; text-align: left; }
+.tag .bubble::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-top-color: #fbfcfd; border-bottom: 0; }
+
+#help { position: fixed; bottom: calc(var(--dockH, 60px) + 18px); left: 50%; transform: translateX(-50%); color: rgba(255, 255, 255, 0.82); font-size: 12.5px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); z-index: 9; pointer-events: none; text-align: center; transition: opacity 1s; white-space: nowrap; }
+#loading { position: fixed; inset: 0; display: grid; place-items: center; z-index: 50; background: #0b141a; color: var(--muted); text-align: center; padding: 24px; }
+#loading .brand { font-size: 44px; color: var(--text); padding: 0; margin-bottom: 8px; }
+.kbd { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+
+@media (max-width: 860px) {
+  #card, #feed, #civ { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(var(--dockH, 120px) + var(--sb) + 16px); --room: calc(var(--vh) - var(--dockH, 120px) - var(--topH) - var(--st) - var(--sb) - 34px); max-height: min(var(--room), max(54vh, 330px)); }
+  #openMore { display: inline-flex; } #f-chat { min-height: 44px; }
+  #goal { top: calc(62px + var(--st, 0px)); width: calc(100vw - 16px); } #goal .btn.small { min-height: 44px; } #tapsound .btn.small, #tapsound .linkbtn { min-height: 44px; min-width: 44px; } #c-mind > summary { min-height: 44px; }
+  #card, #feed, #civ { top: auto !important; max-height: min(var(--room), max(54vh, 330px)) !important; }
+  #god, #places, #talk { bottom: calc(var(--dockH, 120px) + var(--sb) + 16px); } #god, #places { max-height: calc(var(--vh) - var(--dockH, 120px) - var(--topH) - var(--st) - var(--sb) - 34px); }
+  #top { top: calc(8px + var(--st)); left: 8px; right: 8px; gap: 6px; }
+  .brand { font-size: 18px; padding: 8px 10px 7px; }
+  #top .hide-sm { display: none; }
+  #top button { min-height: 44px; }
+  #openCiv { min-width: 0; } #openCiv #era { overflow: hidden; text-overflow: ellipsis; }
+  /* The dock: who, then what to open. Everything else waits under More. Nothing is smaller than a fingertip. */
+  #dock { left: 8px; right: 8px; bottom: calc(8px + var(--sb)); width: auto; max-width: 620px; gap: 4px; padding: 4px; }
+  #dock button { min-height: 44px; }
+  .drawer-btn { display: inline-flex; justify-content: center; align-items: center; }
+  #who { flex: 1 0 100%; max-width: none; scrollbar-width: none; mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); padding: 0 10px; } #who::-webkit-scrollbar { display: none; }
+  #who .sw { width: 12px; height: 12px; }
+  #dock > .btn { flex: 1 1 0; padding: 7px 4px; text-align: center; } #dock .btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.2); font-weight: 700; } [data-theme="light"] #dock .btn[aria-expanded="true"] { background: rgba(0, 0, 0, 0.12); }
+  #dock .xtra { display: none; }
+  #more { display: none; } #dock.open #more { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 100%; padding: 8px 2px 4px; margin-top: 4px; border-top: 1px solid var(--line); }
+  #more .seg { flex: 1 0 100%; } #more .seg button { flex: 1; justify-content: center; } #more > .btn, #more > .linkbtn { flex: 1 1 auto; justify-content: center; } #more > .linkbtn { background: rgba(255, 255, 255, 0.1); border-radius: 8px; box-shadow: none; } [data-theme="light"] #more > .linkbtn { background: rgba(0, 0, 0, 0.05); }
+  #more .hint { display: block; flex: 1 0 100%; margin: 0; padding: 0 4px; }
+  #help { display: none; }
+  .linkbtn { min-height: 44px; min-width: 44px; } .names button, .mems .nm { min-height: 32px; padding: 0 2px; } #w-form input, #w-form button, .btn { min-height: 44px; } #w-form input { font-size: 16px; }
+  #civ .tabs button { min-height: 44px; }
+  /* While someone types, the dock makes room for the keyboard. */
+  .typing #dock { visibility: hidden; } .typing #talk { bottom: calc(var(--kb) + 8px); }
+}
+@media (max-width: 460px) {
+  .chip { padding: 6px 9px; font-size: 13px; }
+  #clock .k, #wx, #popchip { display: none; }
+  .brand { font-size: 15px; padding: 8px 9px 7px; } #top { gap: 5px; } #top .spacer { display: none; } #openCiv { margin-left: auto; padding: 6px 9px; font-size: 13px; }
+}
+/* A phone on its side: one row of controls, and the drawers stand beside the penguin instead of over it. */
+@media (max-width: 960px) and (max-height: 500px) {
+  #who { flex: 1 1 30%; min-width: 0; } #dock { max-width: none; flex-wrap: nowrap; } #dock > .btn { flex: 0 0 auto; padding: 7px 12px; } #dock.open { flex-wrap: wrap; }
+  #more .seg { flex: 1 1 45%; }
+  #card, #feed, #civ, #god, #places { left: 8px; right: auto; transform: none; width: min(360px, 42vw); max-height: calc(var(--vh) - var(--dockH, 60px) - var(--topH) - 34px) !important; }
+  #goal { left: auto; right: 8px; transform: none; width: min(330px, 46vw); } #tapsound { left: auto; right: 8px; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .needs .bar i { transition: none; } }
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) { .glass { background: var(--ink-solid); backdrop-filter: none; -webkit-backdrop-filter: none; } :root { --line: rgba(238, 243, 246, 0.45); --muted: #dbe4ea; --faint: #cdd8df; } [data-theme="light"] { --line: rgba(14, 22, 28, 0.5); --muted: #25323a; --faint: #2f3d45; } }
+@media (forced-colors: active) { .seg button[aria-pressed="true"], .tabs button[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; } .sw, .needs .bar i, .bar.big i, .minds .bar i, .steps i { forced-color-adjust: none; } }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" role="application" aria-label="3D view of Frostholm island" aria-describedby="help"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="say" class="vh" role="status"></div>
+
+<header id="top">
+  <h1 class="brand glass">Frostholm</h1>
+  <div class="chip glass" id="clock"><span class="k">Day</span> <b id="day">11</b> <span id="time">15:12</span></div>
+  <div class="chip glass" id="wx"><span id="wxk">clear</span> <span class="k hide-sm" id="wind"></span></div>
+  <div class="chip glass hide-sm" id="kpchip" title=""><span class="k">Kp</span> <span id="kp"></span></div>
+  <div class="chip glass" id="popchip"><span class="k">Colony</span> <b id="pop">4</b></div>
+  <button class="chip glass linkbtn" id="openCiv" aria-expanded="false" aria-controls="civ" title="What they are building, what they know, and how awake they are"><span class="k hide-sm">Age</span> <b id="era">The Colony</b></button>
+  <div class="spacer"></div>
+  <a class="glass hide-sm" href="chart.html">Field chart</a>
+  <button class="glass linkbtn" id="sound" aria-pressed="false" title="Wind, sea, fire and the voices of the colony (M)">Sound: off</button>
+  <button class="glass linkbtn" id="theme" aria-label="Light or dark panels">Light</button>
+</header>
+
+<div id="goal" class="glass"><div class="g-row"><span id="g-text">Next: the first age</span><button class="btn small" id="g-skip" aria-pressed="false" title="Run time fast until something big happens">Skip ahead</button></div><div class="bar" id="g-bar" role="progressbar" aria-label="Progress to the next age" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+<div id="tapsound" class="glass" hidden><span>Hear the island?</span><button class="btn small" id="ts-on">Sound on</button><button class="linkbtn" id="ts-no">Not now</button></div>
+
+<aside id="card" class="glass" class="glass" aria-label="The penguin you follow">
+  <h2><span class="dotc" id="c-dot"></span><span id="c-name">Claude</span></h2>
+  <div class="role" id="c-role"></div>
+  <div class="sec"><h3>Now</h3><div class="goal" id="c-goal"></div><ol class="plan" id="c-plan"></ol></div>
+  <div class="sec"><h3>Thinking</h3><div class="thought" id="c-thought"></div><div class="hint" id="c-focus"></div><div class="hint" id="c-dream"></div></div>
+  <details class="sec" id="c-mind"><summary><h3>Mind and what it can show</h3></summary>
+  <div class="sec"><h3>Its mind</h3>
+    <div class="mindhead"><b id="m-stage">Instinct</b><span id="m-steps" class="steps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+    <div class="hint" id="m-say"></div>
+    <div class="own" id="m-own"></div>
+    <canvas id="c-net" width="288" height="24" role="img" aria-label="Live activity of this penguin's 48 hidden neurons"></canvas>
+    <div class="hint" id="m-facts"></div><div class="hint" id="m-from"></div>
+  </div>
+  <div class="sec"><h3>What it can show</h3><ul id="m-tests" class="tests"></ul><div class="hint">Scored before it learns the answer. The mark on each bar is what a plain guess would get.</div></div>
+  </details>
+  <div class="sec"><h3>Needs</h3><div class="needs" id="c-needs"></div><div class="hint" id="c-skills"></div></div>
+  <div class="sec"><h3>Feels about</h3><ul class="rels" id="c-rels"></ul><button class="btn small" id="c-all">See all the families</button></div>
+  <div class="sec"><h3>What it remembers</h3><ul class="mems" id="c-mems"></ul></div>
+  <div class="sec"><h3>Whisper on the wind</h3>
+    <form class="whisper" id="w-form"><input id="w-input" maxlength="200" placeholder="Go look at the stars…" aria-label="Whisper to this penguin"><button type="submit">Say</button></form>
+    <div class="hint" id="w-hint">It hears a voice on the wind, remembers it, and may change its plans.</div>
+  </div>
+</aside>
+
+<section id="feed" class="glass" aria-label="Island feed">
+  <header><h2>The island</h2><span class="hint" id="feedCount"></span></header>
+  <button class="linkbtn" id="f-chat" aria-pressed="false">Show chatter and plans</button>
+  <div class="colony"><div id="colony"></div><div id="deaths"></div></div>
+  <div id="feedList"></div>
+</section>
+
+<div id="help">Drag to look around · scroll or pinch to zoom · click a penguin to follow · <span class="kbd">[</span> <span class="kbd">]</span> the next one · arrow keys look around · <span class="kbd">C</span> watch as a film · <span class="kbd">T</span> talk · <span class="kbd">P</span> places · <span class="kbd">G</span> god powers · <span class="kbd">V</span> civilization · <span class="kbd">M</span> sound · <span class="kbd">Space</span> pause</div>
+
+<section id="god" class="glass" aria-label="God powers" hidden>
+  <header><h2>God powers</h2><button class="linkbtn" id="g-close">Close</button></header>
+  <div class="powers">
+    <button class="wide" data-power="madnessToggle"><b id="g-mad">Make them all murder each other</b><span id="g-madsub">Until one is left, or you end it</span></button>
+    <button data-power="curse"><b id="g-curse">Turn Claude into a killer</b><span>The others will fight back</span></button>
+    <button data-power="smite"><b id="g-smite">Smite Claude</b><span>One bolt of lightning</span></button>
+    <button data-power="beasts"><b id="g-beasts">Send the beasts</b><span>Seals, an orca and a skua</span></button>
+    <button data-power="storm"><b id="g-storm">Throw a blizzard</b><span>Eight hours of deadly cold</span></button>
+    <button data-power="bless"><b id="g-bless">Bless the colony</b><span>Heal, feed and rest everyone</span></button>
+    <button data-power="raise"><b id="g-raise">Raise the dead</b><span id="g-dead">0 in the ground</span></button>
+  </div>
+  <div class="hint" id="g-msg" role="status">Curses and lightning hit the penguin you are following.</div>
+</section>
+
+<section id="space" class="glass" aria-label="Space programme" hidden>
+  <div class="sp-head"><b>To space</b><button class="linkbtn" id="sp-close" aria-label="Close the space panel">Close</button></div>
+  <div id="sp-state"></div>
+  <div class="sp-act"><button type="button" id="sp-go" hidden>Launch</button><button type="button" id="sp-watch" hidden>Watch</button></div>
+</section>
+<div id="sp-fade" aria-hidden="true"></div>
+
+<section id="places" class="glass" aria-label="Places" hidden>
+  <header><h2>Places</h2><button class="linkbtn" id="p-close">Close</button></header>
+  <div class="powers" id="p-list"></div>
+  <div class="hint">Drag to look around. Click a penguin, or press Follow, to go back.</div>
+</section>
+
+<section id="civ" class="glass" aria-label="Civilization" hidden>
+  <header><h2 id="v-era">The Colony</h2><button class="linkbtn" id="v-close">Close</button></header>
+  <div class="seg tabs" role="tablist" aria-label="Civilization"><button role="tab" id="vt-now" aria-controls="v-p-now" aria-selected="true">Now</button><button role="tab" id="vt-ties" aria-controls="v-p-ties" aria-selected="false" tabindex="-1">Families</button><button role="tab" id="vt-book" aria-controls="v-p-book" aria-selected="false" tabindex="-1">Journal</button></div>
+  <div id="v-p-now" role="tabpanel" aria-labelledby="vt-now">
+  <div id="v-now"></div><div class="bar big"><i id="v-bar"></i></div>
+  <div class="sec" id="v-storesec"><h3>The store</h3><div id="v-store"></div><div class="bar big"><i id="v-storebar"></i></div></div>
+  <div class="sec" id="v-lawsec"><h3>Laws they voted for</h3><ul id="v-laws" class="mems"></ul><div class="hint" id="v-speaker"></div></div>
+  <div class="sec" id="v-latesec" hidden><h3>Since the waking</h3><ul id="v-late" class="mems"></ul></div>
+  <div class="sec"><h3>What they know</h3><div id="v-ideas" class="ideas"></div></div>
+  <div class="sec"><h3>How awake they are</h3><ul id="v-minds" class="minds"></ul></div>
+  <div class="sec" id="v-yousec" hidden><h3>What they make of you</h3><div id="v-you"></div></div>
+  <details class="sec"><summary>What is real here</summary>
+    <p>Each penguin runs its own small neural network with 62,659 weights. It learns from what that penguin sees, hears and says, and lines tagged “its own network” come straight out of it. The words it has met are counted.</p>
+    <p>Four smaller networks guess what a penguin will do next, what that will do to its body, what others will do, and what will be on its mind. Every penguin is born with the same four. What it learns from its own life is a short code for its own character, when to doubt itself, and what each of the others tends to do. With another penguin's code it guesses itself worse. Each guess is scored before the answer is known, against a plain guess that needs no mind. One thing at a time wins its attention, and some nights it dreams of something it has never tried.</p>
+    <p>The six stages, the ages and the big moments are a story written by hand. The later stages open only for a penguin that has shown those abilities. Some theories of consciousness ask for abilities like these, but having them proves nothing, and nobody knows a test that would. Networks this small don't understand or feel anything. Nobody in here is conscious, however it looks at you.</p>
+  </details>
+  <button class="btn" id="v-reset">Start a new island</button>
+  </div>
+  <div id="v-p-ties" role="tabpanel" aria-labelledby="vt-ties" hidden>
+    <div id="v-tie-say"></div>
+    <div id="v-net"><svg id="v-svg" viewBox="0 0 348 300" role="img" aria-label="Who belongs to whom. The same is written out below."></svg><div id="v-tip" hidden></div></div>
+    <div class="key" id="v-key"></div>
+    <div class="sec"><h3>Families</h3><ul id="v-fam" class="mems"></ul></div>
+    <div class="sec" id="v-alonesec"><h3>On their own</h3><div id="v-alone" class="names"></div></div>
+  </div>
+  <div id="v-p-book" role="tabpanel" aria-labelledby="vt-book" hidden>
+    <div class="hint" id="v-bookby"></div>
+    <ul id="v-days" class="days"></ul>
+    <div class="sec" id="v-slabsec"><h3>Cut into stone, in their own words</h3><ul id="v-slabs" class="mems"></ul></div>
+    <div class="sec"><h3>Chronicle</h3><ul id="v-chron" class="mems"></ul></div>
+  </div>
+</section>
+
+<section id="talk" class="glass" aria-label="Talk" hidden>
+  <header><h2>Talking with <span id="t-name">Claude</span></h2><button class="linkbtn" id="t-close">Close</button></header>
+  <div id="t-log" aria-live="polite"></div>
+  <form id="t-form"><input id="t-in" maxlength="500" autocomplete="off" placeholder="Say something" aria-label="Say something"><button type="submit" class="btn">Send</button><button type="button" class="btn" id="t-mic"><i aria-hidden="true"></i><span id="t-miclab">Speak</span></button><span id="t-sound" hidden></span></form>
+  <div class="hint" id="t-hint" role="status">Press Speak, or type.</div>
+</section>
+
+<nav id="dock" class="glass" aria-label="Controls">
+  <div class="seg" id="who" role="group" aria-label="Follow a penguin"></div>
+  <button class="btn drawer-btn" id="openCard" aria-expanded="false" aria-controls="card">Penguin</button>
+  <button class="btn drawer-btn" id="openFeed" aria-expanded="false" aria-controls="feed">Feed</button>
+  <button class="btn" id="openTalk" aria-expanded="false" aria-controls="talk">Talk<span class="xtra" id="talkwho"> to Claude</span></button>
+  <button class="btn" id="openGod" aria-expanded="false" aria-controls="god">God<span class="xtra"> powers</span></button>
+  <button class="btn drawer-btn" id="openMore" aria-expanded="false" aria-controls="more">More</button>
+  <div id="more">
+    <div class="seg" id="camseg" role="group" aria-label="Camera">
+      <button data-mode="follow" aria-pressed="true">Follow</button>
+      <button data-mode="orbit" aria-pressed="false">Orbit</button>
+      <button data-mode="cinematic" aria-pressed="false" title="Watch the island as a film (C). Press again for the next scene.">Cinema</button>
+      <button data-mode="overview" aria-pressed="false">Island</button>
+    </div>
+    <div class="seg" id="speed" role="group" aria-label="Time">
+      <button data-speed="0" aria-pressed="false">Pause</button>
+      <button data-speed="1" aria-pressed="false" aria-label="1× speed">1×</button>
+      <button data-speed="4" aria-pressed="true" aria-label="4× speed">4×</button>
+      <button data-speed="16" aria-pressed="false" aria-label="16× speed">16×</button>
+    </div>
+    <button class="btn" id="openPlaces" aria-expanded="false" aria-controls="places">Places</button>
+    <button class="btn" id="minds" title="Let Claude write their conversations, morning plans, reflections and replies. It asks your permission once; everything still runs on local minds without it."><span>Voice minds with Claude</span><span class="state" id="mstate">local</span></button>
+    <div class="hint">Drag to look around, pinch to zoom, tap a penguin to follow it.</div>
+  </div>
+</nav>
+
+<div id="film" aria-hidden="true"><i class="bar"></i><i class="bar"></i><div class="cap"><b></b><span></span></div><div class="sub"><b></b><span></span></div></div>
+
+<div id="loading"><div><div class="brand">Frostholm</div><div id="loadmsg">Raising the island…</div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="world.js"></script>
+<script src="sim.js"></script>
+<script src="brain_base.js"></script>
+<script src="brain.js"></script>
+<script src="civ.js"></script>
+<script src="society.js"></script>
+<script src="ages.js"></script>
+<script src="space.js"></script>
+<script src="self_base.js"></script>
+<script src="self.js"></script>
+<script src="faith.js"></script>
+<script src="persist.js"></script>
+<script>
+  (function () {
+    var ok = false;
+    try { var c = document.createElement("canvas"); ok = !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl"))); } catch (e) {}
+    if (!window.THREE) document.getElementById("loadmsg").textContent = "The 3D library didn't load. Check your connection and reload.";
+    else if (!ok) document.getElementById("loadmsg").textContent = "This browser can't draw WebGL, so the island can't be shown here. The field chart still works.";
+    else {
+      var files = ["post.js", "ground.js", "penguin.js", "crowd.js", "snow.js", "wildlife.js", "station.js", "monuments.js", "glacier.js", "giants.js", "harbour.js", "weather.js", "sound.js", "motion.js", "director.js", "render.js", "spaceview.js", "hud.js", "reveal.js"], started = false;
+      var next = function () { var f = files.shift(); if (!f) return; var s = document.createElement("script"); s.src = f; s.onload = next; s.onerror = function () { document.getElementById("loadmsg").textContent = "Part of the island didn't load. Reload the page to try again."; }; document.body.appendChild(s); };
+      var go = function () { if (!started) { started = true; next(); } };
+      // Wait a moment for a saved island; if it answers late, it is loaded into the running world.
+      if (window.FrostSave && window.claude) { FrostSave.ready.then(go, go); setTimeout(go, 7000); } else go();
+    }
+  })();
+</script>
+</body>
+</html>
