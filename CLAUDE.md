@@ -38,7 +38,6 @@ node tools/growsave.js 1 10 out.json         # grow a colony to use as SAVE for 
 
 - Playwright is not in `package.json`; it must be installed globally or be on `NODE_PATH`.
 - Browser tests draw in software. Run at most two at once or they time out; some take minutes.
-- `simtest.js`, `mindtest.js` and `pg` hard-code `/home/user/penguin_world`. Elsewhere they fail, or silently use that other copy; change the path (or run `python3 penguin.py <command>`) before trusting them.
 - Colonies are partly random even with a fixed seed. `savetest.js` fails now and then for that reason, so rerun it before blaming a change.
 
 ## Architecture
@@ -54,7 +53,7 @@ A new simulation file needs a script tag before `persist.js` **and** a `run(...)
 
 **Layers on top.** `brain.js` is each penguin's own small language model, trained as it lives. `self.js` holds four fixed shared networks that predict the penguin itself and others. `civ.js` owns ideas, stages of awakening and the ordered building projects; `ages.js` and `space.js` add "late" projects by the same rules. `society.js` is the fish store, councils, laws and journal. `faith.js` is what they make of the visitor.
 
-**Drawing only reads the simulation.** What happens is decided in the simulation files; view files decide how it looks. Exceptions are visitor actions sent through `S.god`, whispers, talk and launch. The sea exists twice, in the shader and as `theSea.at(x, z)` in `weather.js`; change both together.
+**Drawing only reads the simulation.** What happens is decided in the simulation files; view files decide how it looks. Exceptions are what the visitor controls: speed and pause on `S.clock`, `S.god`, whispers, talk and launch. The sea exists twice, in the shader and as `theSea.at(x, z)` in `weather.js`; change both together.
 
 **World data.** `world.js` is generated, so edit `state.json`, `world_layout.json` or `export_world.py` instead. The home island's tiles must stay unchanged: `persist.js` uses their fingerprint to recognise and shift older saves.
 
@@ -73,5 +72,5 @@ Vercel is linked to the GitHub repository: every push to `main` goes live, and b
 - The page never claims the penguins are conscious. Keep the "What is real here" note in `index.html` true, and never let a self-knowledge score see the answer before it guesses.
 - Text from visitors, Claude or the simulation goes into the page through `textContent`.
 - The page must work at 400 px wide, by keyboard, in light and dark, and with reduced motion.
-- Materials that stand outside go through `FrostSnow.wrap(...)` so snow settles on them.
+- Materials that stand outside go through `wrap` in `snow.js` (`FrostSnow`, often aliased) so snow settles on them.
 - Set `window.FROST_STILL = true` in browser scripts to stop the automatic quality changes and the opening flyover. The flyover is also off under automation unless the address has `?reveal`.

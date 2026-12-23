@@ -2,7 +2,7 @@ const fs = require('fs'), vm = require('vm');
 global.FAKE = { t: 0 };
 const ctx = { FAKE, window: {}, performance: { now: () => FAKE.t }, console, Math, Set, Map, Float32Array, Int32Array, Uint8Array, Object, Array, String, Number, JSON, Date };
 ctx.window = ctx; vm.createContext(ctx);
-for (const f of ['world.js', 'sim.js']) vm.runInContext(fs.readFileSync('/home/user/penguin_world/game/' + f, 'utf8'), ctx, { filename: f });
+for (const f of ['world.js', 'sim.js']) vm.runInContext(fs.readFileSync(require('path').join(__dirname, '../game', f), 'utf8'), ctx, { filename: f });
 const S = ctx.FrostSim;
 let t0 = Date.now();
 S.clock.speed = 1;
