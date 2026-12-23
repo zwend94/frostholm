@@ -102,3 +102,16 @@ Once powered and linked to the dish, `./pg computer <cmd>` makes real requests:
 - `computer note <text>` saves something to the browser history by hand
 
 `./pg new [seed]` makes a fresh world and overwrites `state.json`.
+
+## On the web (Vercel)
+
+`vercel.json` serves `game/` as a static site and `api/mind.mjs` as its one server function. `game/web.js` stands in for what the Claude page
+provides: the island is saved in the visitor's own browser, and Claude is asked through `/api/mind`.
+
+To let Claude think for the penguins, add these in the Vercel project under Settings, Environment Variables, then redeploy:
+
+- `ANTHROPIC_API_KEY`: a key from the Claude Console. Set a spend limit there too, because the site is public.
+- `ISLAND_CODE`: a long passcode of your choice. Claude stays off without it, and the page asks for it when you press "Voice minds with Claude".
+- `CLAUDE_MODEL` (optional): another model, to spend less.
+
+Without these the penguins run on their own built-in minds. `node tools/webtest.mjs` checks all of this without calling Claude.

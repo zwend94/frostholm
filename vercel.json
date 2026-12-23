@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
   "buildCommand": "",
-  "outputDirectory": "game"
+  "outputDirectory": "game",
+  "functions": { "api/mind.mjs": { "maxDuration": 60 } }
 }

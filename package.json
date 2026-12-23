@@ -1,0 +1,7 @@
+{
+  "name": "frostholm",
+  "private": true,
+  "description": "A living penguin world in the browser",
+  "engines": { "node": "22.x" },
+  "dependencies": { "@anthropic-ai/sdk": "^1.25.0" }
+}
