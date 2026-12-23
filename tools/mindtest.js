@@ -14,7 +14,7 @@ const fakeSample = async (input, opts) => {
 const ctx = { FAKE, performance: { now: () => FAKE.t }, console, Math, Set, Map, Float32Array, Int32Array, Uint8Array, Object, Array, String, Number, JSON, Date, Promise, setTimeout };
 ctx.window = ctx; ctx.claude = { use: async name => name === 'sample' ? fakeSample : null };
 vm.createContext(ctx);
-for (const f of ['world.js', 'sim.js']) vm.runInContext(fs.readFileSync('/home/user/penguin_world/game/' + f, 'utf8'), ctx, { filename: f });
+for (const f of ['world.js', 'sim.js']) vm.runInContext(fs.readFileSync(require('path').join(__dirname, '../game', f), 'utf8'), ctx, { filename: f });
 const S = ctx.FrostSim;
 (async () => {
   const ok = await S.Minds.enable(); console.log('enabled', ok, S.Minds.status);
